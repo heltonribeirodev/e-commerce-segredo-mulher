@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <!-- Endereços limpos (/catalogo, /produto/nome…): links e arquivos partem da raiz do site -->
+  <base href="/">
+  <script>(function () { var h = location.hostname, p = location.pathname.split('/')[1] || ''; if ((h === 'localhost' || h === '127.0.0.1') && p && !/^(catalogo|produto|sobre|favoritos|links|privacidade|termos|404|index)(\.html)?$/.test(p)) document.querySelector('base').href = '/' + p + '/'; })(); /* teste local (XAMPP em subpasta) */</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Meus favoritos — Segredos de Mulher</title>
   <meta name="description" content="As peças que você favoritou na Segredos de Mulher, salvas neste aparelho.">
@@ -9,25 +12,35 @@
   <meta name="theme-color" content="#F22E70">
   <link rel="icon" href="assets/img/brand/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/img/brand/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/img/brand/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap"></noscript>
-  <link rel="stylesheet" href="assets/css/style.css">
+  <!-- Fontes hospedadas no próprio site (nada é enviado ao Google) -->
+  <link rel="preload" href="assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=20261122b">
+  <!-- Tela de carregamento: só na primeira página da visita -->
+  <script>try{document.documentElement.classList.add(sessionStorage.getItem('sdm-visited')?'no-preload':'is-preloading')}catch(e){}</script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261122b">
   <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/consent.js?v=20261122b" defer></script>
   <script src="assets/js/products.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/pages/favoritos.js" defer></script>
+  <script src="assets/js/main.js?v=20261122b" defer></script>
+  <script src="assets/js/pages/favoritos.js?v=20261122b" defer></script>
 </head>
 <body data-page="favoritos">
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="preloader__inner">
+      <p class="preloader__logo">Segredos <em>de</em> Mulher<svg class="preloader__star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2Q13.6 10.4 22 12 13.6 13.6 12 22 10.4 13.6 2 12 10.4 10.4 12 2Z"/></svg></p>
+      <span class="preloader__bar"><span></span></span>
+      <p class="preloader__text">Preparando a coleção para você…</p>
+    </div>
+  </div>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   <div id="site-header"></div>
 
   <main id="conteudo">
     <div class="container page-head">
-      <nav aria-label="Você está em"><ol class="breadcrumb"><li><a href="index.html">Início</a></li><li aria-current="page">Favoritos</li></ol></nav>
+      <nav aria-label="Você está em"><ol class="breadcrumb"><li><a href="./">Início</a></li><li aria-current="page">Favoritos</li></ol></nav>
       <div class="section-head" style="margin-bottom:0">
         <div><h1 class="page-title">Meus <em>favoritos</em></h1><p class="page-count" id="favCount" role="status" aria-live="polite"></p></div>
         <a class="btn btn--whatsapp btn--sm" id="favWa" href="#" hidden target="_blank" rel="noopener"></a>

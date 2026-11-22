@@ -1,0 +1,93 @@
+# ==========================================================================
+#  SEGREDOS DE MULHER — configuração do servidor (Hostinger / LiteSpeed / Apache)
+# ==========================================================================
+
+Options -Indexes
+DirectoryIndex index.html index.php
+ErrorDocument 404 /404.html
+
+# ---------- HTTPS obrigatório ----------
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# ---------- Endereços limpos (sem .html) ----------
+#   /catalogo            → catalogo.html
+#   /catalogo/vestidos   → catalogo.html?categoria=vestidos
+#   /produto/nome-da-peca → produto.html?id=nome-da-peca
+#   /sobre, /favoritos   → sobre.html, favoritos.html
+# Links antigos com .html são redirecionados (301) para o endereço novo (bom para o Google).
+<IfModule mod_rewrite.c>
+  # 1) Redireciona endereços antigos (só pedidos vindos do navegador, nunca as reescritas internas)
+  RewriteCond %{THE_REQUEST} \s(/(?:[^\s?]*/)?)produto\.html\?id=([^\s&]+)&?(\S*)\s [NC]
+  RewriteRule ^ %1produto/%2?%3 [R=301,L,NE]
+  RewriteCond %{THE_REQUEST} \s(/(?:[^\s?]*/)?)catalogo\.html\?categoria=((?!sale[\s&])[^\s&]+)&?(\S*)\s [NC]
+  RewriteRule ^ %1catalogo/%2?%3 [R=301,L,NE]
+  RewriteCond %{THE_REQUEST} !/admin/ [NC]
+  RewriteCond %{THE_REQUEST} \s(/(?:[^\s?]*/)?)index\.html[\s?] [NC]
+  RewriteRule ^ %1 [R=301,L]
+  RewriteCond %{THE_REQUEST} \s(/(?:[^\s?]*/)?)(catalogo|sobre|favoritos|produto|links|privacidade|termos)\.html[\s?] [NC]
+  RewriteRule ^ %1%2 [R=301,L,NE]
+
+  # 2) Endereços limpos → arquivos reais (reescrita interna, a barra de endereço não muda)
+  RewriteRule ^produto/([^/]+)/?$ produto.html?id=$1 [QSA,L]
+  RewriteRule ^catalogo/([^/]+)/?$ catalogo.html?categoria=$1 [QSA,L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^([a-z0-9-]+)/?$ $1.html [L]
+</IfModule>
+
+# ---------- Bloqueios ----------
+# Arquivos ocultos (.git, .env...), documentação interna e a pasta privada do painel
+<IfModule mod_rewrite.c>
+  RewriteRule (^|/)\.(?!well-known) - [F,L]
+  RewriteRule ^admin/private(/|$) - [F,L]
+  RewriteRule ^(LEIAME[^/]*\.md|PROMPT[^/]*\.md)$ - [F,L]
+  # Documentos e arquivos que nunca devem ficar públicos (se subirem por engano)
+  RewriteRule ^[^/]*\.(docx?|pdf|log|bak|sql|zip|md)$ - [F,L]
+</IfModule>
+
+# ---------- Cabeçalhos de segurança ----------
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  # Navegador passa a usar sempre HTTPS (ignorado em http://localhost)
+  Header always set Strict-Transport-Security "max-age=31536000"
+</IfModule>
+
+# ---------- Cache ----------
+# Dados da loja (alterados pelo painel): o navegador e a CDN sempre conferem se há versão nova.
+<IfModule mod_headers.c>
+  <FilesMatch "^(products|config)\.js$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+  # Páginas HTML: sempre atualizadas
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # Fotos e fontes: nome muda a cada envio, então podem ficar em cache por muito tempo
+  <FilesMatch "\.(webp|jpe?g|png|svg|gif|ico|woff2?)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # CSS e JS do site (exceto os dados): as páginas pedem com número de versão (?v=), então ficam 30 dias
+  <FilesMatch "^(style\.css|main\.js|home\.js|catalogo\.js|produto\.js|favoritos\.js|sobre\.js|admin\.(css|js))$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+</IfModule>
+
+# ---------- Compressão ----------
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json image/svg+xml application/manifest+json
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType image/webp .webp
+</IfModule>

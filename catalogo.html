@@ -2,39 +2,63 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <!-- Endereços limpos (/catalogo, /produto/nome…): links e arquivos partem da raiz do site -->
+  <base href="/">
+  <script>(function () { var h = location.hostname, p = location.pathname.split('/')[1] || ''; if ((h === 'localhost' || h === '127.0.0.1') && p && !/^(catalogo|produto|sobre|favoritos|links|privacidade|termos|404|index)(\.html)?$/.test(p)) document.querySelector('base').href = '/' + p + '/'; })(); /* teste local (XAMPP em subpasta) */</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Catálogo — Segredos de Mulher</title>
-  <meta name="description" content="Veja todas as peças da Segredos de Mulher: vestidos, blusas, cropped, calças, saias, conjuntos e acessórios. Filtre por tamanho, cor e preço e peça pelo WhatsApp.">
-  <meta name="theme-color" content="#F22E70">
-  <link rel="icon" href="assets/img/brand/favicon.svg" type="image/svg+xml">
-  <link rel="icon" href="assets/img/brand/favicon-32.png" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-icon.png">
-  <link rel="manifest" href="site.webmanifest">
+  <title>Vestidos, Moda Praia e Mais | Segredos de Mulher</title>
+  <!-- SEO e compartilhamento (o domínio é atualizado sozinho pelo painel: Loja e contato → Endereço do site) -->
+  <meta name="description" content="Encontre a peça perfeita: vestidos, moda praia e promoções com tabela de medidas. Filtre por tamanho, cor e preço e peça pelo WhatsApp em segundos.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://usesegredosdemulher.com.br/catalogo">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Segredos de Mulher">
   <meta property="og:locale" content="pt_BR">
-  <meta property="og:title" content="Catálogo — Segredos de Mulher">
-  <meta property="og:description" content="Escolha suas peças e finalize seu pedido pelo WhatsApp.">
-  <meta property="og:url" content="https://SEU-DOMINIO.com.br/catalogo.html">
-  <meta property="og:image" content="https://SEU-DOMINIO.com.br/assets/img/brand/og-image.jpg">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
-  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap"></noscript>
-  <link rel="stylesheet" href="assets/css/style.css">
+  <meta property="og:title" content="Catálogo Segredos de Mulher 👗 Vestidos e moda praia">
+  <meta property="og:description" content="Filtre por tamanho, cor e preço, veja as medidas de cada peça e garanta a sua pelo WhatsApp. Entrega em Curitiba e Região.">
+  <meta property="og:url" content="https://usesegredosdemulher.com.br/catalogo">
+  <meta property="og:image" content="https://usesegredosdemulher.com.br/assets/img/brand/icon-512.png">
+  <meta property="og:image:secure_url" content="https://usesegredosdemulher.com.br/assets/img/brand/icon-512.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="Logo da Segredos de Mulher">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Catálogo Segredos de Mulher 👗 Vestidos e moda praia">
+  <meta name="twitter:description" content="Filtre por tamanho, cor e preço, veja as medidas de cada peça e garanta a sua pelo WhatsApp. Entrega em Curitiba e Região.">
+  <meta name="twitter:image" content="https://usesegredosdemulher.com.br/assets/img/brand/icon-512.png">
+  <meta name="theme-color" content="#F22E70">
+  <link rel="icon" href="assets/img/brand/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/img/brand/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/img/brand/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="assets/img/brand/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <!-- Fontes hospedadas no próprio site (nada é enviado ao Google) -->
+  <link rel="preload" href="assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=20261122b">
+  <!-- Tela de carregamento: só na primeira página da visita -->
+  <script>try{document.documentElement.classList.add(sessionStorage.getItem('sdm-visited')?'no-preload':'is-preloading')}catch(e){}</script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261122b">
   <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/consent.js?v=20261122b" defer></script>
   <script src="assets/js/products.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
-  <script src="assets/js/pages/catalogo.js" defer></script>
+  <script src="assets/js/main.js?v=20261122b" defer></script>
+  <script src="assets/js/pages/catalogo.js?v=20261122b" defer></script>
 </head>
 <body data-page="catalogo">
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="preloader__inner">
+      <p class="preloader__logo">Segredos <em>de</em> Mulher<svg class="preloader__star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2Q13.6 10.4 22 12 13.6 13.6 12 22 10.4 13.6 2 12 10.4 10.4 12 2Z"/></svg></p>
+      <span class="preloader__bar"><span></span></span>
+      <p class="preloader__text">Preparando a coleção para você…</p>
+    </div>
+  </div>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   <div id="site-header"></div>
 
   <main id="conteudo">
     <div class="container page-head">
-      <nav aria-label="Você está em"><ol class="breadcrumb" id="crumbs"><li><a href="index.html">Início</a></li><li aria-current="page">Catálogo</li></ol></nav>
+      <nav aria-label="Você está em"><ol class="breadcrumb" id="crumbs"><li><a href="./">Início</a></li><li aria-current="page">Catálogo</li></ol></nav>
       <h1 class="page-title" id="catTitle">Todas as peças</h1>
       <p class="page-count" id="catCount" role="status" aria-live="polite"></p>
     </div>

@@ -26,7 +26,7 @@
   /* ---------- Estado (lido da URL) ---------- */
   const list = (v) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : []);
   function readState() {
-    const q = new URLSearchParams(location.search);
+    const q = S.pageParams();
     return {
       categoria: q.get('categoria') || '',
       tamanho: list(q.get('tamanho')),
@@ -46,7 +46,6 @@
     const q = new URLSearchParams();
     if (state.q) q.set('q', state.q);
     if (state.colecao) q.set('colecao', state.colecao);
-    if (state.categoria) q.set('categoria', state.categoria);
     if (state.tamanho.length) q.set('tamanho', state.tamanho.join(','));
     if (state.cor.length) q.set('cor', state.cor.join(','));
     if (state.preco) q.set('preco', state.preco);
@@ -54,7 +53,9 @@
     if (state.disponivel) q.set('disponivel', '1');
     if (state.ordem !== 'relevancia') q.set('ordem', state.ordem);
     const qs = q.toString();
-    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+    // Categoria vai no endereço: /catalogo/vestidos?tamanho=M (relativo ao <base>)
+    const path = state.categoria ? `catalogo/${encodeURIComponent(state.categoria)}` : 'catalogo';
+    history.replaceState(null, '', new URL(path + (qs ? '?' + qs : ''), document.baseURI).pathname + (qs ? '?' + qs : ''));
   }
 
   /* ---------- Filtragem e ordenação ---------- */
@@ -74,7 +75,8 @@
     searchRank.clear();
     if (state.q) S.searchProducts(state.q).forEach((p, i) => searchRank.set(p.id, i));
     const out = PRODUCTS.filter((p) => matches(p, state));
-    const rel = (p) => (p.featured ? 2 : 0) + (p.bestseller ? 1 : 0);
+    // Relevância: disponíveis primeiro → selo "Mais vendido" → chave "Mais vendidos" → destaque → mais novas
+    const rel = (p) => (S.isSoldOut(p) ? -100 : 0) + S.bestsellerRank(p) * 10 + (p.featured ? 1 : 0);
     const sorters = {
       relevancia: (a, b) => (state.q ? searchRank.get(a.id) - searchRank.get(b.id) : rel(b) - rel(a) || String(b.createdAt).localeCompare(String(a.createdAt))),
       novos: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
@@ -185,13 +187,13 @@
     $('#catCount').textContent = count;
     $('#toolbarCount').textContent = `${count} encontrada${total === 1 ? '' : 's'}`;
     $('#filtersApply').textContent = total ? `Ver ${count}` : 'Nenhuma peça';
-    $('#crumbs').innerHTML = `<li><a href="index.html">Início</a></li>${title === 'Todas as peças' ? '<li aria-current="page">Catálogo</li>' : `<li><a href="catalogo.html">Catálogo</a></li><li aria-current="page">${esc(title)}</li>`}`;
+    $('#crumbs').innerHTML = `<li><a href="./">Início</a></li>${title === 'Todas as peças' ? '<li aria-current="page">Catálogo</li>' : `<li><a href="catalogo">Catálogo</a></li><li aria-current="page">${esc(title)}</li>`}`;
     document.title = `${title} — ${CFG.storeName}`;
   }
 
   /* ---------- Grade e paginação ---------- */
   const grid = $('#catGrid');
-  const viewKey = () => S.KEYS.catalog + ':' + location.search;
+  const viewKey = () => S.KEYS.catalog + ":" + location.pathname + location.search;
   let shown = Math.max(PER_PAGE, Number(sessionStorage.getItem(viewKey()) || 0) || PER_PAGE);
 
   function renderEmpty() {

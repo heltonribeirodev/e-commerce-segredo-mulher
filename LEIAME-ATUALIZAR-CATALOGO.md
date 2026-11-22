@@ -1,4 +1,6 @@
-# Como atualizar o site da Segredos de Mulher
+# Como atualizar o site da Segredos de Mulher (edição manual)
+
+> **Agora existe o painel administrativo** (`admin.html`), que faz tudo isto sem mexer em código. Veja `LEIAME-PAINEL.md`. Este guia fica como alternativa para edição manual dos arquivos.
 
 Este guia explica, passo a passo, as alterações do dia a dia. Você só vai mexer em **dois arquivos**:
 
@@ -15,7 +17,7 @@ Este guia explica, passo a passo, as alterações do dia a dia. Você só vai me
 - Toda linha de informação termina com **vírgula**.
 - Não apague chaves `{ }` nem colchetes `[ ]`.
 - Depois de salvar, abra o site e confira. Se a página ficar em branco, faltou uma vírgula ou uma aspa.
-
+coo
 ---
 
 ## 1. Trocar o número do WhatsApp

@@ -10,7 +10,7 @@
   if (!S) return;
   const { $, $$, esc, icon, fmt, CFG } = S;
 
-  const params = new URLSearchParams(location.search);
+  const params = S.pageParams();
   const p = S.getProduct(params.get('id'));
   const root = $('#pdp');
 
@@ -20,7 +20,7 @@
     const robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex'; document.head.appendChild(robots);
     root.outerHTML = `<div class="empty-state" style="margin:24px 0 64px">${icon('hanger')}<h1 class="page-title">Peça não encontrada</h1>
       <p>Ela pode ter saído do catálogo ou o link está incompleto. Que tal ver as novidades?</p>
-      <div class="empty-state__actions"><a class="btn" href="catalogo.html">Ver catálogo</a><a class="btn btn--whatsapp" href="${S.waHref(CFG.whatsappDefaultMessage)}" target="_blank" rel="noopener">${icon('whatsapp')}<span>Falar no WhatsApp</span></a></div></div>`;
+      <div class="empty-state__actions"><a class="btn" href="catalogo">Ver catálogo</a><a class="btn btn--whatsapp" href="${S.waHref(CFG.whatsappDefaultMessage)}" target="_blank" rel="noopener">${icon('whatsapp')}<span>Falar no WhatsApp</span></a></div></div>`;
     return;
   }
 
@@ -28,23 +28,30 @@
   const sold = S.isSoldOut(p);
   const urlColor = params.get('cor');
   const sel = {
-    color: (p.colors || []).some((c) => c.name === urlColor) ? urlColor : p.colors?.[0]?.name || '',
+    color: S.noColor(p) ? '' : (p.colors || []).some((c) => c.name === urlColor) ? urlColor : p.colors?.[0]?.name || '',
     size: p.sizes.length === 1 && !sold ? p.sizes[0] : null,
     qty: 1
   };
 
   /* ---------- Meta tags, canonical e dados estruturados ---------- */
   function setMeta() {
-    document.title = `${p.name} — ${CFG.storeName}`;
-    const desc = `${p.name} por ${fmt(p.price)}. ${p.description || ''}`.slice(0, 158);
+    const catName = (cat && cat.label) ? cat.label.toLowerCase() : 'moda feminina';
+    document.title = `${p.name} | ${cat && !cat.special ? cat.label + ' | ' : ''}${CFG.storeName}`;
+    // Descrição sempre completa (110–158 caracteres), mesmo quando a peça não tem texto cadastrado
+    const lead = `${p.name} por ${fmt(p.price)}.`;
+    const extra = String(p.description || '').trim() || `${catName.charAt(0).toUpperCase() + catName.slice(1)} da ${CFG.storeName}: veja fotos, cores e medidas e garanta a sua pelo WhatsApp. Entrega em Curitiba e Região.`;
+    let desc = `${lead} ${extra}`;
+    if (desc.length > 158) desc = desc.slice(0, 157).replace(/\s+\S*$/, '') + '…';
     $('meta[name="description"]').setAttribute('content', desc);
-    $('meta[property="og:title"]')?.setAttribute('content', `${p.name} — ${CFG.storeName}`);
+    $('meta[property="og:title"]')?.setAttribute('content', `${p.name} | ${CFG.storeName}`);
     $('meta[property="og:description"]')?.setAttribute('content', desc);
+    $('meta[name="twitter:title"]')?.setAttribute('content', `${p.name} | ${CFG.storeName}`);
+    $('meta[name="twitter:description"]')?.setAttribute('content', desc);
     const abs = S.absoluteProductUrl(p.id);
-    if (CFG.siteUrl) {
+    if (CFG.siteUrl && !$('link[rel="canonical"]')) {
       const link = document.createElement('link'); link.rel = 'canonical'; link.href = abs; document.head.appendChild(link);
     }
-    const base = abs ? abs.replace(/produto\.html.*$/, '') : '';
+    const base = abs ? abs.replace(/produto\/.*$/, '') : '';
     const ld = {
       '@context': 'https://schema.org/',
       '@type': 'Product',
@@ -89,7 +96,7 @@
       return `<div class="pdp__buy" id="pdpBuy">
         <p class="field-error" style="margin:0">${icon('alert')}Esta peça está esgotada no momento.</p>
         <a class="btn btn--whatsapp btn--block" href="${S.waHref(S.questionMessage(p, 'restock'))}" target="_blank" rel="noopener">${icon('whatsapp')}<span>Avise-me quando chegar</span></a>
-        <a class="btn btn--outline btn--block" href="catalogo.html?categoria=${esc(p.category)}&disponivel=1">Ver peças parecidas</a></div>`;
+        <a class="btn btn--outline btn--block" href="catalogo/${esc(p.category)}?disponivel=1">Ver peças parecidas</a></div>`;
     }
     return `<div class="pdp__buy" id="pdpBuy">
       <button class="btn btn--whatsapp btn--block" type="button" id="buyWa">${icon('whatsapp')}<span>Pedir agora pelo WhatsApp</span></button>
@@ -110,12 +117,12 @@
       <div class="gallery" id="gallery">${galleryHTML()}</div>
       <div class="pdp__info">
         <div class="pdp__head">
-          <a class="eyebrow eyebrow--line" href="catalogo.html?categoria=${esc(p.category)}">${esc(cat?.label || '')}</a>
+          <a class="eyebrow eyebrow--line" href="catalogo/${esc(p.category)}">${esc(cat?.label || '')}</a>
           <h1 class="pdp__title">${esc(p.name)}</h1>
           ${S.priceHTML(p, 'pdp__price')}
           <p class="pdp__desc">${esc(p.description || '')}</p>
         </div>
-        ${p.colors?.length ? `<div><p class="field-label color-label" id="pdp-color-label">Cor:<span id="colorName">${esc(sel.color)}</span></p>${S.colorsHTML(p, sel.color)}</div>` : ''}
+        ${p.colors?.length && !S.noColor(p) ? `<div><p class="field-label color-label" id="pdp-color-label">Cor:<span id="colorName">${esc(sel.color)}</span></p>${S.colorsHTML(p, sel.color)}</div>` : ''}
         <div>
           <div class="option-head"><p class="field-label" id="pdp-size-label">Tamanho${sel.size ? `<span id="sizeName">${esc(sel.size)}</span>` : '<span id="sizeName"></span>'}</p>
             ${p.measures ? `<button class="size-guide-btn" type="button" data-size-guide="${esc(p.id)}">${icon('ruler')}Guia de medidas</button>` : ''}</div>
@@ -131,9 +138,10 @@
         </div>
         <ul class="pdp__assure">
           <li>${icon('whatsapp')}<span>Atendimento personalizado pelo WhatsApp</span></li>
-          <li>${icon('truck')}<span>Frete e forma de pagamento combinados na conversa</span></li>
+          <li>${icon('truck')}<span>Entrega em Curitiba e Região Metropolitana ou retirada no Boa Vista</span></li>
+          <li>${icon('check')}<span>Pagamento por Pix ou link de pagamento</span></li>
           <!-- TODO(cliente): confirmar a política de trocas -->
-          <li>${icon('refresh')}<span>Trocas: <a href="sobre.html#trocas" style="text-decoration:underline">consulte as condições</a></span></li>
+          <li>${icon('refresh')}<span>Troca em até 7 dias: <a href="termos#trocas" style="text-decoration:underline">veja a política</a></span></li>
         </ul>
         <div class="accordion">
           ${details ? `<details open><summary>Detalhes da peça ${icon('plus')}</summary><div class="accordion__body"><ul>${details}</ul></div></details>` : ''}
@@ -369,12 +377,12 @@
     const exclude = new Set([p.id]);
     let look = (p.completeLook || []).map(S.getProduct).filter(Boolean);
     if (!look.length) look = PRODUCTS.filter((x) => x.category !== p.category && (x.tags || []).some((t) => (p.tags || []).includes(t)));
-    look = look.filter((x) => !exclude.has(x.id)).slice(0, 6);
+    look = look.filter((x) => !exclude.has(x.id)).slice(0, 4);
     look.forEach((x) => exclude.add(x.id));
     if (look.length) { $('#lookSection').hidden = false; S.renderCards($('#lookTrack'), look); }
 
     const score = (x) => (x.category === p.category ? 3 : 0) + (x.tags || []).filter((t) => (p.tags || []).includes(t)).length - (S.isSoldOut(x) ? 5 : 0);
-    const related = PRODUCTS.filter((x) => !exclude.has(x.id) && score(x) > 0).sort((a, b) => score(b) - score(a)).slice(0, 8);
+    const related = PRODUCTS.filter((x) => !exclude.has(x.id) && score(x) > 0).sort((a, b) => score(b) - score(a)).slice(0, 4);
     if (related.length) { $('#relatedSection').hidden = false; S.renderCards($('#relatedTrack'), related); }
     $$('[data-rail-prev]').forEach((b) => { b.innerHTML = icon('arrowLeft'); });
     $$('[data-rail-next]').forEach((b) => { b.innerHTML = icon('arrowRight'); });
@@ -382,7 +390,7 @@
   }
 
   /* ---------- Migalhas ---------- */
-  $('#pdpCrumbs').innerHTML = `<li><a href="index.html">Início</a></li><li><a href="catalogo.html?categoria=${esc(p.category)}">${esc(cat?.label || 'Catálogo')}</a></li><li aria-current="page">${esc(p.name)}</li>`;
+  $('#pdpCrumbs').innerHTML = `<li><a href="./">Início</a></li><li><a href="catalogo/${esc(p.category)}">${esc(cat?.label || 'Catálogo')}</a></li><li aria-current="page">${esc(p.name)}</li>`;
 
   setMeta();
   render();

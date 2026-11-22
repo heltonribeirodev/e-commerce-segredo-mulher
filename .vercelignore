@@ -1,0 +1,12 @@
+# Arquivos que NÃO vão para o Vercel. O painel (admin/) é em PHP e fica só na Hostinger;
+# no Vercel o .htaccess não protege nada, então nada privado pode subir.
+admin/
+.git/
+.env*
+.htaccess
+LEIAME*.md
+PROMPT*.md
+Proposta_Comercial*
+*.docx
+*.pdf
+~$*

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Painel da loja</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="same-origin">
+  <meta name="theme-color" content="#F22E70">
+  <link rel="icon" href="../assets/img/brand/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../assets/img/brand/apple-touch-icon.png">
+  <!-- Fontes hospedadas no próprio site (nada é enviado ao Google) -->
+  <link rel="preload" href="../assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/css/fonts.css?v=20261122b">
+  <link rel="stylesheet" href="assets/admin.css?v=20261122b">
+  <!-- Dados atuais da loja: usados só no primeiro acesso, para importar o catálogo -->
+  <script src="../assets/js/config.js" defer></script>
+  <script src="../assets/js/products.js" defer></script>
+  <script src="../assets/js/pages/linkbio.js?v=20261122b" defer></script>
+  <script src="assets/admin.js?v=20261122b" defer></script>
+</head>
+<body>
+  <!-- Login / primeiro acesso -->
+  <div id="auth"><div class="loading"><div class="spinner"></div></div></div>
+
+  <!-- Painel -->
+  <div class="app" id="app" hidden>
+    <header class="topbar">
+      <div class="topbar__brand"><strong id="storeName">Painel da loja</strong><span>Painel administrativo</span></div>
+      <a class="topbar__site" href="../index.html" target="_blank" rel="noopener">Ver site</a>
+      <div class="topbar__status" aria-live="polite"><span class="dot" id="statusDot"></span><span class="topbar__status-text" id="statusText"></span></div>
+    </header>
+    <div class="layout">
+      <nav class="nav" id="nav" aria-label="Seções do painel"></nav>
+      <main class="main" id="view"></main>
+    </div>
+    <!-- Aparece quando há alterações não salvas (fora do editor de peça) -->
+    <div class="savebar" id="saveBar" hidden role="region" aria-label="Alterações não salvas">
+      <span class="savebar__text"><span class="dot dot--dirty"></span>Alterações não salvas</span>
+      <button class="btn btn--ghost btn--sm" type="button" id="undoBtn">Desfazer</button>
+      <button class="btn btn--sm" type="button" id="saveNowBtn">Salvar e publicar</button>
+    </div>
+  </div>
+  <div class="toasts" id="toasts"></div>
+</body>
+</html>

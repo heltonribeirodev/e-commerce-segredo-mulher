@@ -24,7 +24,7 @@
     } else {
       $('#favEmpty').innerHTML = `<div class="empty-state">${icon('heart')}<h2>Nenhum favorito ainda</h2>
         <p>Toque no coração das peças que você amou para guardá-las aqui e decidir com calma.</p>
-        <div class="empty-state__actions"><a class="btn" href="catalogo.html">Ver catálogo</a><a class="btn btn--outline" href="catalogo.html?colecao=novidades">Novidades</a></div></div>`;
+        <div class="empty-state__actions"><a class="btn" href="catalogo">Ver catálogo</a><a class="btn btn--outline" href="catalogo?colecao=novidades">Novidades</a></div></div>`;
     }
   }
   // Atualiza ao favoritar/desfavoritar (inclusive em outra aba)

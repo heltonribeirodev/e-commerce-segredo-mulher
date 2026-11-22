@@ -1,0 +1,17 @@
+# Dados privados do painel (senha, histórico, chave de acesso): nunca vão para o Git
+admin/private/*
+!admin/private/.htaccess
+
+# Fotos enviadas pelo painel ficam só no servidor
+assets/img/uploads/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Arquivos temporários do Office
+~$*
+
+.vercel
+.env*

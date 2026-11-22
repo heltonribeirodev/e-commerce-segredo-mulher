@@ -2,21 +2,33 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  <base href="/">
+  <script>(function () { var h = location.hostname, p = location.pathname.split('/')[1] || ''; if ((h === 'localhost' || h === '127.0.0.1') && p && !/^(catalogo|produto|sobre|favoritos|links|privacidade|termos|404|index)(\.html)?$/.test(p)) document.querySelector('base').href = '/' + p + '/'; })(); /* teste local (XAMPP em subpasta) */</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Página não encontrada — Segredos de Mulher</title>
   <meta name="description" content="A página que você procura não existe ou mudou de endereço.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#F22E70">
   <link rel="icon" href="assets/img/brand/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600;700&family=Outfit:wght@300;400;500;600&display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <!-- Fontes hospedadas no próprio site (nada é enviado ao Google) -->
+  <link rel="preload" href="assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/fonts.css?v=20261122b">
+  <!-- Tela de carregamento: só na primeira página da visita -->
+  <script>try{document.documentElement.classList.add(sessionStorage.getItem('sdm-visited')?'no-preload':'is-preloading')}catch(e){}</script>
+  <link rel="stylesheet" href="assets/css/style.css?v=20261122b">
   <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/consent.js?v=20261122b" defer></script>
   <script src="assets/js/products.js" defer></script>
-  <script src="assets/js/main.js" defer></script>
+  <script src="assets/js/main.js?v=20261122b" defer></script>
 </head>
 <body data-page="404">
+  <div class="preloader" id="preloader" aria-hidden="true">
+    <div class="preloader__inner">
+      <p class="preloader__logo">Segredos <em>de</em> Mulher<svg class="preloader__star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2Q13.6 10.4 22 12 13.6 13.6 12 22 10.4 13.6 2 12 10.4 10.4 12 2Z"/></svg></p>
+      <span class="preloader__bar"><span></span></span>
+      <p class="preloader__text">Preparando a coleção para você…</p>
+    </div>
+  </div>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
   <div id="site-header"></div>
 
@@ -27,8 +39,8 @@
       <h1 class="section-title">Esta página <em>se escondeu</em></h1>
       <p class="muted" style="max-width:44ch">O endereço pode estar incompleto ou a página mudou de lugar. Que tal voltar para a vitrine?</p>
       <div class="empty-state__actions">
-        <a class="btn" href="index.html">Ir para o início</a>
-        <a class="btn btn--outline" href="catalogo.html">Ver catálogo</a>
+        <a class="btn" href="./">Ir para o início</a>
+        <a class="btn btn--outline" href="catalogo">Ver catálogo</a>
         <a class="btn btn--whatsapp" data-wa="default" href="#">Falar no WhatsApp</a>
       </div>
     </div>

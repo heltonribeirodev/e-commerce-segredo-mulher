@@ -18,6 +18,12 @@
   }
 
   const CFG = SITE_CONFIG;
+  // Link do Instagram incompleto (ex.: só "https://instagram.com/")? Monta pelo @ do perfil.
+  (() => {
+    const user = String(CFG.instagramHandle || '').trim().replace(/^@/, '');
+    const hasProfile = /instagram\.com\/[\w.]+/i.test(CFG.instagramUrl || '');
+    if (!hasProfile && /^[\w.]{1,30}$/.test(user)) CFG.instagramUrl = `https://www.instagram.com/${user}/`;
+  })();
   const CATS = typeof CATEGORIES !== 'undefined' ? CATEGORIES : [];
 
   /* ---------- 01 UTILITÁRIOS ---------- */
@@ -36,6 +42,20 @@
 
   /** Troca {loja} pelo nome da loja */
   const tpl = (s) => String(s ?? '').replace(/\{loja\}/g, CFG.storeName);
+
+  /** Texto editável no painel: *palavra* vira destaque e quebra de linha vira <br> */
+  const rich = (s) => esc(tpl(s)).replace(/\*([^*]+)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+  /** Texto com parágrafos (linha em branco separa parágrafos) */
+  /** Texto do painel → HTML: linha em branco separa parágrafos; linhas começando com "-", "*" ou "•" viram lista */
+  const paragraphs = (s) => tpl(s).split(/\n\s*\n/).map((t) => t.trim()).filter(Boolean).map((t) => {
+    const lines = t.split('\n').map((l) => l.trim()).filter(Boolean);
+    const isItem = (l) => /^[-*•]\s+\S/.test(l);
+    if (lines.every(isItem)) return `<ul>${lines.map((l) => `<li>${esc(l.replace(/^[-*•]\s+/, ''))}</li>`).join('')}</ul>`;
+    // Título seguido de lista (ex.: "Condições:" + itens)
+    const first = lines.findIndex(isItem);
+    if (first > 0 && lines.slice(first).every(isItem)) return `<p>${lines.slice(0, first).map(esc).join('<br>')}</p><ul>${lines.slice(first).map((l) => `<li>${esc(l.replace(/^[-*•]\s+/, ''))}</li>`).join('')}</ul>`;
+    return `<p>${esc(t).replace(/\n/g, '<br>')}</p>`;
+  }).join('');
 
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches;
@@ -61,17 +81,47 @@
 
   /* ---------- 03 CATÁLOGO (helpers) ---------- */
   const getProduct = (id) => PRODUCTS.find((p) => p.id === id);
+  /** Peça de cor única (cadastrada sem cor no painel): não mostra seletor nem nome de cor */
+  const noColor = (p) => (p.colors || []).length === 1 && /^[úu]nica$/i.test(String(p.colors[0].name || '').trim());
   const getCategory = (key) => CATS.find((c) => c.key === key);
   const unavailable = (p) => p.unavailableSizes || [];
   const availableSizes = (p) => p.sizes.filter((s) => !unavailable(p).includes(s));
   const isSoldOut = (p) => availableSizes(p).length === 0;
+  /** Peça marcada como "Mais vendido" (chave da vitrine ou selo na foto) */
+  const isBestseller = (p) => !!(p.bestseller || p.badge === 'bestseller');
+  /** Peso de "Mais vendido" na ordem: 2 = selo na foto (tag), 1 = só a chave "Mostrar em Mais vendidos", 0 = nenhum */
+  const bestsellerRank = (p) => (p.badge === 'bestseller' ? 2 : p.bestseller ? 1 : 0);
   const discount = (p) => (p.originalPrice && p.originalPrice > p.price ? Math.round((1 - p.price / p.originalPrice) * 100) : 0);
-  const productUrl = (id, color) => `produto.html?id=${encodeURIComponent(id)}${color ? `&cor=${encodeURIComponent(color)}` : ''}`;
+  /* Endereços limpos (sem .html): /catalogo, /catalogo/vestidos, /produto/vestido-aurora, /sobre, /favoritos.
+     As páginas têm <base href="/">, então os links relativos sempre partem da raiz do site. */
+  const productUrl = (id, color) => `produto/${encodeURIComponent(id)}${color ? `?cor=${encodeURIComponent(color)}` : ''}`;
+
+  /** Parâmetros da página: query string + endereço limpo (/produto/<id> → id, /catalogo/<categoria> → categoria) */
+  function pageParams() {
+    const q = new URLSearchParams(location.search);
+    const m = location.pathname.match(/\/(produto|catalogo)\/([^/]+)\/?$/);
+    if (m) q.set(m[1] === 'produto' ? 'id' : 'categoria', decodeURIComponent(m[2]));
+    return q;
+  }
+
+  /** Converte links no formato antigo (catalogo?categoria=x, produto.html?id=y…) para o endereço limpo */
+  function cleanHref(h) {
+    if (!h || /^(https?:|mailto:|tel:|#|\/\/)/i.test(h)) return h;
+    let m = h.match(/^(?:\.\/)?produto\.html\?id=([^&#]+)&?([^#]*)(#.*)?$/);
+    if (m) return `produto/${m[1]}${m[2] ? '?' + m[2].replace(/^cor=/, 'cor=') : ''}${m[3] || ''}`;
+    m = h.match(/^(?:\.\/)?catalogo\.html\?categoria=([^&#]+)&?([^#]*)(#.*)?$/);
+    if (m && m[1] !== 'sale') return `catalogo/${m[1]}${m[2] ? '?' + m[2] : ''}${m[3] || ''}`;
+    m = h.match(/^(?:\.\/)?index\.html([?#].*)?$/);
+    if (m) return './' + (m[1] || '');
+    m = h.match(/^(?:\.\/)?([a-z0-9-]+)\.html([?#].*)?$/);
+    if (m) return m[1] + (m[2] || '');
+    return h;
+  }
 
   /** Endereço base do site para links enviados no WhatsApp ('' quando aberto via file://) */
   function siteBase() {
     if (CFG.siteUrl) return CFG.siteUrl.replace(/\/+$/, '') + '/';
-    if (/^https?:$/.test(location.protocol)) return location.origin + location.pathname.replace(/[^/]*$/, '');
+    if (/^https?:$/.test(location.protocol)) return document.baseURI.replace(/[^/]*$/, '');
     return '';
   }
   const absoluteProductUrl = (id) => (siteBase() ? siteBase() + productUrl(id) : '');
@@ -159,7 +209,10 @@
     return `<span>${words}</span>${icon('sparkle', 'sparkle')}`;
   }
   const waHref = (text) => `https://wa.me/${String(CFG.whatsappNumber).replace(/\D/g, '')}?text=${encodeURIComponent(tpl(text))}`;
-  const catUrl = (params) => `catalogo.html${params ? '?' + params : ''}`;
+  const catUrl = (params) => {
+    const only = params && params.match(/^categoria=([^&]+)$/);
+    return only && only[1] !== 'sale' ? `catalogo/${only[1]}` : `catalogo${params ? '?' + params : ''}`;
+  };
 
   function socialsHTML() {
     const s = [];
@@ -171,7 +224,7 @@
 
   function headerHTML() {
     const page = document.body.dataset.page;
-    const params = new URLSearchParams(location.search);
+    const params = pageParams();
     const cur = (cond) => (cond ? ' aria-current="page"' : '');
     const msgs = (CFG.announcement || []).map((m, i) =>
       `<p class="announce__msg${i === 0 ? ' is-active' : ''}"${i ? ' aria-hidden="true"' : ''}>${icon('sparkle', 'sparkle')}<span>${esc(tpl(m))}</span></p>`).join('');
@@ -186,9 +239,9 @@
       <button class="icon-btn" type="button" data-open="menuDrawer" aria-controls="menuDrawer" aria-expanded="false" aria-label="Abrir menu">${icon('menu')}</button>
       <button class="icon-btn" type="button" data-open="searchLayer" aria-controls="searchLayer" aria-expanded="false" aria-label="Buscar peças">${icon('search')}</button>
     </div>
-    <a class="logo" href="index.html" aria-label="${esc(CFG.storeName)} — página inicial">${logoInner()}</a>
+    <a class="logo" href="./" aria-label="${esc(CFG.storeName)} — página inicial">${logoInner()}</a>
     <div class="site-header__right">
-      <a class="icon-btn" href="favoritos.html" aria-label="Favoritos" data-fav-link>${icon('heart')}<span class="count-badge" data-fav-count aria-hidden="true"></span></a>
+      <a class="icon-btn" href="favoritos" aria-label="Favoritos" data-fav-link>${icon('heart')}<span class="count-badge" data-fav-count aria-hidden="true"></span></a>
       <button class="icon-btn" type="button" id="bagBtn" data-open="bagDrawer" aria-controls="bagDrawer" aria-expanded="false" aria-label="Abrir sacola">${icon('bag')}<span class="count-badge" data-bag-count aria-hidden="true"></span></button>
     </div>
   </div>
@@ -204,7 +257,7 @@
               <li><a href="${catUrl('colecao=mais-vendidos')}">Mais vendidos</a></li>
               <li><a href="${catUrl('sale=1')}">Sale</a></li>
               <li><a href="${catUrl()}">Ver tudo</a></li>
-              <li><a href="favoritos.html">Meus favoritos</a></li></ul></div>
+              <li><a href="favoritos">Meus favoritos</a></li></ul></div>
             <div class="mega__promo">${promo.map((p, i) => `<a href="${productUrl(p.id)}">${imgTag(p.images[0], { alt: p.name, sizes: '200px' })}<span>${i ? 'Mais vendido' : 'Novidade'}</span></a>`).join('')}</div>
           </div>
         </div>
@@ -213,7 +266,7 @@
       ${['vestidos', 'blusas', 'conjuntos'].map((k) => getCategory(k) ? `<li><a class="main-nav__link" href="${catUrl('categoria=' + k)}"${cur(page === 'catalogo' && params.get('categoria') === k)}>${esc(getCategory(k).label)}</a></li>` : '').join('')}
       <li><a class="main-nav__link" href="${catUrl('colecao=mais-vendidos')}"${cur(page === 'catalogo' && params.get('colecao') === 'mais-vendidos')}>Mais vendidos</a></li>
       <li><a class="main-nav__link main-nav__link--sale" href="${catUrl('sale=1')}"${cur(page === 'catalogo' && params.get('sale') === '1')}>Sale</a></li>
-      <li><a class="main-nav__link" href="sobre.html#como-comprar"${cur(page === 'sobre')}>Como comprar</a></li>
+      <li><a class="main-nav__link" href="sobre#nossa-historia"${cur(page === 'sobre')}>Nossa história</a></li>
     </ul>
   </nav>
 </header>`;
@@ -236,10 +289,10 @@
     </nav>
     <p class="eyebrow eyebrow--line menu-label" style="margin-top:28px">A loja</p>
     <nav class="menu-links menu-links--small" aria-label="Institucional">
-      <a href="favoritos.html">Meus favoritos${icon('heart')}</a>
-      <a href="sobre.html">Quem somos${icon('arrowRight')}</a>
-      <a href="sobre.html#como-comprar">Como comprar${icon('arrowRight')}</a>
-      <a href="sobre.html#trocas">Trocas e devoluções${icon('arrowRight')}</a>
+      <a href="favoritos">Meus favoritos${icon('heart')}</a>
+      <a href="sobre">Quem somos${icon('arrowRight')}</a>
+      <a href="sobre#como-comprar">Como comprar${icon('arrowRight')}</a>
+      <a href="sobre#trocas">Trocas e devoluções${icon('arrowRight')}</a>
     </nav>
   </div>
   <div class="layer__foot menu-foot">
@@ -255,7 +308,7 @@
 </aside>
 
 <div class="layer search-layer" id="searchLayer" role="dialog" aria-modal="true" aria-label="Buscar na loja">
-  <form class="container search-form" role="search" action="catalogo.html" id="searchForm">
+  <form class="container search-form" role="search" action="catalogo" id="searchForm">
     ${icon('search')}
     <label class="sr-only" for="searchInput">Buscar peças</label>
     <input class="search-input" id="searchInput" name="q" type="search" placeholder="Buscar vestidos, blusas, cores…" autocomplete="off" spellcheck="false"
@@ -305,8 +358,9 @@
 <footer class="footer">
   <div class="container footer__grid">
     <div>
-      <a class="logo" href="index.html" aria-label="${esc(CFG.storeName)} — página inicial">${logoInner()}</a>
+      <a class="logo" href="./" aria-label="${esc(CFG.storeName)} — página inicial">${logoInner()}</a>
       <p class="footer__tagline">${esc(CFG.tagline)}</p>
+      ${CFG.cnpj || CFG.companyName ? `<p class="footer__cnpj">${[CFG.companyName ? esc(CFG.companyName) : '', CFG.cnpj ? `CNPJ: ${esc(CFG.cnpj)}` : ''].filter(Boolean).join(' · ')}</p>` : ''}
       <div class="footer__contacts">${contacts}</div>
       ${socialsHTML()}
     </div>
@@ -314,24 +368,26 @@
       <h2 class="footer__title">Atendimento</h2>
       <ul class="footer__links">
         <li><a href="${waHref(CFG.whatsappDefaultMessage)}" target="_blank" rel="noopener">Falar no WhatsApp</a></li>
-        <li><a href="sobre.html#como-comprar">Como comprar</a></li>
-        <li><a href="sobre.html#duvidas">Dúvidas frequentes</a></li>
+        <li><a href="sobre#como-comprar">Como comprar</a></li>
+        <li><a href="sobre#duvidas">Dúvidas frequentes</a></li>
       </ul>
       <p class="footer__note" style="margin-top:12px">Formas de pagamento combinadas no atendimento pelo WhatsApp.</p>
     </div>
     <div>
       <h2 class="footer__title">Institucional</h2>
       <ul class="footer__links">
-        <li><a href="sobre.html">Quem somos</a></li>
-        <li><a href="catalogo.html">Catálogo completo</a></li>
-        <li><a href="favoritos.html">Meus favoritos</a></li>
+        <li><a href="sobre">Quem somos</a></li>
+        <li><a href="catalogo">Catálogo completo</a></li>
+        <li><a href="favoritos">Meus favoritos</a></li>
       </ul>
     </div>
     <div>
       <h2 class="footer__title">Políticas</h2>
       <ul class="footer__links">
-        <li><a href="sobre.html#trocas">Trocas e devoluções</a></li>
-        <li><a href="sobre.html#privacidade">Privacidade</a></li>
+        <li><a href="termos#trocas">Trocas e devoluções</a></li>
+        <li><a href="termos">Termos de Uso</a></li>
+        <li><a href="privacidade">Política de Privacidade</a></li>
+        ${/^(G|GT)-[A-Z0-9]{4,20}$/.test(String(CFG.gaId || '').trim()) ? '<li><button class="link-btn" type="button" data-cookie-prefs>Preferências de cookies</button></li>' : ''}
       </ul>
     </div>
   </div>
@@ -355,19 +411,23 @@
 
     // Preenche textos/links de configuração presentes no HTML de cada página
     $$('[data-cfg]').forEach((el) => { const v = CFG[el.dataset.cfg]; if (v) el.textContent = tpl(v); });
+    // Trechos que só fazem sentido com o dado preenchido no painel (ex.: razão social, CNPJ, e-mail)
+    $$('[data-cfg-line]').forEach((el) => { el.hidden = !String(CFG[el.dataset.cfgLine] || '').trim(); });
+    $$('[data-cfg-mailto]').forEach((a) => { if (CFG.email) a.href = 'mailto:' + CFG.email; });
     $$('[data-wa]').forEach((el) => {
       const msg = { default: CFG.whatsappDefaultMessage, vip: CFG.whatsappVipMessage }[el.dataset.wa] || el.dataset.wa;
       el.href = waHref(msg); el.target = '_blank'; el.rel = 'noopener';
     });
-    // Canonical (só quando o domínio estiver configurado em siteUrl)
+    // Canonical: a página já traz o domínio; aqui só ajusta o endereço das categorias (/catalogo/vestidos)
     const page = document.body.dataset.page;
-    if (CFG.siteUrl && !$('link[rel="canonical"]') && ['home', 'catalogo', 'sobre'].includes(page)) {
-      const cat = new URLSearchParams(location.search).get('categoria');
-      const file = page === 'home' ? '' : location.pathname.split('/').pop();
-      const link = document.createElement('link');
-      link.rel = 'canonical';
-      link.href = siteBase() + file + (page === 'catalogo' && cat ? `?categoria=${encodeURIComponent(cat)}` : '');
-      document.head.appendChild(link);
+    const existing = $('link[rel="canonical"]');
+    if ((CFG.siteUrl || existing) && ['home', 'catalogo', 'sobre'].includes(page)) {
+      const cat = pageParams().get('categoria');
+      const path = page === 'home' ? '' : page === 'catalogo' ? (cat ? `catalogo/${encodeURIComponent(cat)}` : 'catalogo') : page;
+      const base = CFG.siteUrl ? siteBase() : existing.href.replace(/^(https?:\/\/[^/]+\/).*$/, '$1');
+      const link = existing || Object.assign(document.createElement('link'), { rel: 'canonical' });
+      link.href = base + path;
+      if (!existing) document.head.appendChild(link);
     }
     $$('[data-cfg-href]').forEach((el) => {
       const v = CFG[el.dataset.cfgHref];
@@ -476,7 +536,13 @@
       ticking = true;
       requestAnimationFrame(() => {
         const y = window.scrollY;
-        header && header.classList.toggle('is-scrolled', y > 12);
+        // Folga entre encolher (>90px) e voltar (<16px): o cabeçalho diminui ~20px ao encolher,
+        // e sem essa folga a página "pulava" entre os dois estados perto do topo.
+        if (header) {
+          const compact = header.classList.contains('is-scrolled');
+          if (!compact && y > 90) header.classList.add('is-scrolled');
+          else if (compact && y < 16) header.classList.remove('is-scrolled');
+        }
         $('#toTop') && $('#toTop').classList.toggle('is-visible', y > 700);
         const fabOn = y > 320;
         const wa = $('#waFab');
@@ -485,6 +551,24 @@
         ticking = false;
       });
     };
+    // Mede quanto o cabeçalho encolhe e reserva esse espaço (margem), para o conteúdo não "subir" ao rolar
+    const measure = () => {
+      if (!header) return;
+      const was = header.classList.contains('is-scrolled');
+      header.classList.add('no-anim');
+      header.classList.remove('is-scrolled');
+      const full = header.offsetHeight;
+      header.classList.add('is-scrolled');
+      const compact = header.offsetHeight;
+      header.classList.toggle('is-scrolled', was);
+      header.style.setProperty('--shrink', Math.max(0, full - compact) + 'px');
+      void header.offsetHeight; // aplica sem animar
+      header.classList.remove('no-anim');
+    };
+    measure();
+    window.addEventListener('resize', debounce(measure, 200));
+    window.addEventListener('load', measure, { once: true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     $('#toTop') && $('#toTop').addEventListener('click', () => {
@@ -516,9 +600,12 @@
       if (!terms.every((t) => hay.includes(t))) return null;
       let score = 0;
       terms.forEach((t) => { if (name.startsWith(t)) score += 6; else if (name.includes(t)) score += 4; else score += 1; });
-      if (isSoldOut(p)) score -= 3;
-      return { p, score };
-    }).filter(Boolean).sort((a, b) => b.score - a.score).map((r) => r.p);
+      return { p, score, best: bestsellerRank(p), out: isSoldOut(p) ? 1 : 0 };
+    })
+      .filter(Boolean)
+      // Ordem: disponíveis antes das esgotadas → "Mais vendido" primeiro → mais parecida com a busca
+      .sort((a, b) => a.out - b.out || b.best - a.best || b.score - a.score)
+      .map((r) => r.p);
   }
 
   /** Destaca o termo buscado mantendo os acentos originais */
@@ -608,7 +695,9 @@
         const on = l.includes(b.dataset.fav);
         b.setAttribute('aria-pressed', String(on));
         const p = getProduct(b.dataset.fav);
-        if (p) b.setAttribute('aria-label', `${on ? 'Remover dos' : 'Adicionar aos'} favoritos: ${p.name}`);
+        // Botão com texto visível ("Favoritar"): o nome acessível é o próprio texto + aria-pressed
+        if (b.querySelector('span')) b.removeAttribute('aria-label');
+        else if (p) b.setAttribute('aria-label', `${on ? 'Remover dos' : 'Adicionar aos'} favoritos: ${p.name}`);
       });
       setCount('[data-fav-count]', l.length);
       const link = $('[data-fav-link]');
@@ -618,7 +707,7 @@
   };
   function setCount(sel, n, bump) {
     $$(sel).forEach((el) => {
-      el.textContent = n > 99 ? '99+' : n;
+      el.textContent = ''; el.dataset.n = n > 99 ? '99+' : String(n); // número via CSS: não vira texto do botão (acessibilidade)
       el.classList.toggle('has-items', n > 0);
       if (bump) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
     });
@@ -742,7 +831,7 @@
     const body = $('#bagBody'), foot = $('#bagFoot');
     const items = Bag.items();
     if (!items.length) {
-      body.innerHTML = `<div class="bag-empty">${icon('bag')}<p>Sua sacola está vazia</p><span class="muted">Escolha suas peças favoritas e envie o pedido pelo WhatsApp.</span><a class="btn" href="catalogo.html">Ver peças</a></div>`;
+      body.innerHTML = `<div class="bag-empty">${icon('bag')}<p>Sua sacola está vazia</p><span class="muted">Escolha suas peças favoritas e envie o pedido pelo WhatsApp.</span><a class="btn" href="catalogo">Ver peças</a></div>`;
       foot.hidden = true;
       bagSentParts = null;
       return;
@@ -903,7 +992,7 @@
     const multiColor = (p.colors || []).length > 1;
     const swatches = multiColor ? `<div class="swatches" role="group" aria-label="Cores de ${esc(p.name)}">${p.colors.map((c, i) =>
       `<button class="swatch" type="button" style="--sw:${esc(c.hex)}" data-swatch="${i}" aria-pressed="${i === 0}" aria-label="${esc(c.name)}" title="${esc(c.name)}"></button>`).join('')}</div>`
-      : `<p class="card__cat">${esc(p.colors?.[0]?.name || '')}</p>`;
+      : `<p class="card__cat">${esc(noColor(p) ? '' : (p.colors?.[0]?.name || ''))}</p>`;
     return `<article class="card${sold ? ' is-soldout' : ''}${opts.reveal === false ? '' : ' reveal'}" data-card="${esc(p.id)}">
       <div class="card__media is-loading">
         <a class="card__link" href="${url}" tabindex="-1" aria-hidden="true">
@@ -947,7 +1036,7 @@
         e.preventDefault();
         const on = Favs.toggle(fav.dataset.fav);
         fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop');
-        toast(on ? 'Adicionado aos favoritos' : 'Removido dos favoritos', { icon: 'heart', action: on ? { label: 'Ver favoritos', href: 'favoritos.html' } : null });
+        toast(on ? 'Adicionado aos favoritos' : 'Removido dos favoritos', { icon: 'heart', action: on ? { label: 'Ver favoritos', href: 'favoritos' } : null });
         return;
       }
       // Trocar cor no card → troca as fotos e o link
@@ -967,7 +1056,7 @@
         setImg(main, imgs[0]); setImg(alt, imgs[1]);
         if (main) main.alt = `${p.name} — ${c.name}`;
         card.dataset.color = c.name;
-        $$('a[href^="produto.html"]', card).forEach((a) => { a.href = productUrl(p.id, c.name); });
+        $$('a[href^="produto/"]', card).forEach((a) => { a.href = productUrl(p.id, c.name); });
         return;
       }
       // Escolha rápida de tamanho
@@ -1021,7 +1110,7 @@
   function openQuick(id, color, trigger) {
     const p = getProduct(id);
     if (!p) return;
-    let sel = { color: color || p.colors?.[0]?.name || '', size: availableSizes(p).length === 1 && p.sizes.length === 1 ? p.sizes[0] : null };
+    let sel = { color: noColor(p) ? '' : (color || p.colors?.[0]?.name || ''), size: availableSizes(p).length === 1 && p.sizes.length === 1 ? p.sizes[0] : null };
     const body = $('#quickBody');
     const img = () => imagesFor(p, sel.color)[0];
     body.innerHTML = `
@@ -1029,7 +1118,7 @@
         ${imgTag(img(), { alt: p.name, w: 96, h: 128, sizes: '96px', attrs: ' id="quickImg"' })}
         <div><p class="quick__name">${esc(p.name)}</p>${priceHTML(p)}<a class="quick__more" href="${productUrl(p.id, sel.color)}">Ver detalhes da peça</a></div>
       </div>
-      ${p.colors?.length ? `<div class="quick-section"><p class="field-label color-label" id="q-color-label">Cor: <span>${esc(sel.color)}</span></p>${colorsHTML(p, sel.color)}</div>` : ''}
+      ${p.colors?.length && !noColor(p) ? `<div class="quick-section"><p class="field-label color-label" id="q-color-label">Cor: <span>${esc(sel.color)}</span></p>${colorsHTML(p, sel.color)}</div>` : ''}
       <div class="quick-section">
         <div class="option-head"><p class="field-label" id="q-size-label">Tamanho</p>${p.measures ? `<button class="size-guide-btn" type="button" data-size-guide="${esc(p.id)}">${icon('ruler')}Guia de medidas</button>` : ''}</div>
         ${sizesHTML(p, sel.size, 'q')}
@@ -1186,8 +1275,59 @@
     });
   }
 
+  /** Tela de carregamento: some quando a página termina de carregar (mín. 0,7s, máx. 4s) */
+  function initPreloader() {
+    const el = document.getElementById('preloader');
+    if (!el) return;
+    let finished = false;
+    const done = () => {
+      if (finished) return;
+      finished = true;
+      const wait = Math.max(0, 700 - performance.now());
+      setTimeout(() => {
+        el.classList.add('is-done');
+        document.documentElement.classList.remove('is-preloading');
+        try { sessionStorage.setItem('sdm-visited', '1'); } catch (e) { /* modo privado */ }
+        setTimeout(() => el.remove(), 700);
+      }, wait);
+    };
+    if (document.documentElement.classList.contains('no-preload')) { el.remove(); return; }
+    if (document.readyState === 'complete') done();
+    else window.addEventListener('load', done, { once: true });
+    setTimeout(done, 4000);
+  }
+
+  /** Links: endereços limpos e âncoras (#) na mesma página, mesmo com <base href="/"> */
+  function initLinks() {
+    const clean = (root) => {
+      $$('a[href*=".html"]', root).forEach((a) => { const h = a.getAttribute('href'); const c = cleanHref(h); if (c !== h) a.setAttribute('href', c); });
+    };
+    clean(document);
+    // Conteúdo montado depois (cards, banners do painel…) também ganha o endereço limpo
+    new MutationObserver((list) => {
+      for (const m of list) m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches('a[href*=".html"]')) clean(n.parentNode || document); else clean(n); } });
+    }).observe(document.body, { childList: true, subtree: true });
+    // Com <base>, "#secao" apontaria para a página inicial: aqui ele rola na própria página
+    document.addEventListener('click', (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      const a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (!a) return;
+      const id = a.getAttribute('href').slice(1);
+      e.preventDefault();
+      if (!id) return;
+      const target = document.getElementById(id);
+      if (!target) return;
+      history.pushState(null, '', location.pathname + location.search + '#' + id);
+      target.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      if (a.classList.contains('skip-link')) { target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }); }
+    });
+  }
+  /* Consentimento de cookies e Google Analytics: assets/js/consent.js */
+
   /* ---------- 17 INICIALIZAÇÃO ---------- */
   function init() {
+    initLinks();
+    initPreloader();
     injectLayout();
     initLayers();
     initAnnouncement();
@@ -1206,8 +1346,8 @@
 
   // API pública para os scripts das páginas
   window.SDM = {
-    CFG, $, $$, esc, fmt, norm, tpl, debounce, reducedMotion, isDesktop, icon, Store, KEYS,
-    getProduct, getCategory, availableSizes, isSoldOut, discount, unavailable, productUrl, absoluteProductUrl,
+    CFG, $, $$, esc, fmt, norm, tpl, rich, paragraphs, debounce, reducedMotion, isDesktop, icon, Store, KEYS,
+    pageParams, cleanHref, getProduct, getCategory, noColor, availableSizes, isSoldOut, isBestseller, bestsellerRank, discount, unavailable, productUrl, absoluteProductUrl,
     imagesFor, imgSrc, imgTag, badgesHTML, priceHTML, cardHTML, renderCards, hydrateCards, CARD_SIZES,
     Layers, Favs, Bag, addToBag, openWhatsApp, waHref, buildOrderMessages, singleOrderMessage, questionMessage,
     sizesHTML, colorsHTML, bindRadioGroup, openQuick, openSizeGuide, toast, observeReveal, initRails, searchProducts
